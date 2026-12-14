@@ -34,8 +34,31 @@ The standard Claude installation includes both models at every band:
 | Sonnet 5.5 | `read_<band>` | `write_<band>` |
 | Opus 5.5 | `read_opus_<band>` | `write_opus_<band>` |
 
-Codex retains Sol 6.1 and `read_<band>` / `write_<band>`; no second Codex model
-is configured. Do not invent an unsupported model route.
+## Codex
+
+For either access level, the standard names and legacy aliases inherit the
+parent model. Selection returns JSON `null` for the model and generated TOML
+omits `model`. Each profile still sets its own effort and sandbox.
+
+| Choice | Example | Supported effort | Model |
+| --- | --- | --- | --- |
+| Default | `read_high` | All five bands | Parent |
+| Economical | `write_economical_medium` | low, medium | gpt-6.2-sol |
+| Budget | `read_budget_low` | low | gpt-6-luna |
+
+Choose a cheaper profile only if the task, account pricing and user preference
+warrant it. Check the active client supports the chosen effort and model.
+If a cheaper profile is unavailable, use the standard name at the required
+effort when permitted. Keep the same access boundary. To change the cheaper
+models, update `runtimes.codex.overrides` in `model-policy.json` and regenerate.
+
+```sh
+scripts/model-policy select --runtime codex --access read --band high
+scripts/model-policy select --runtime codex --access write --band medium --model economical
+scripts/model-policy select --runtime codex --access read --model budget
+```
+
+## Rendering and Claude examples
 
 ```sh
 scripts/model-policy select --runtime claude --access write --band high --model sonnet
@@ -45,8 +68,8 @@ scripts/model-policy check
 ```
 
 The first selection resolves to `write_high`; the second to
-`write_opus_medium`. Omitting `--model` preserves the default Sonnet or Sol
-choice. Default rendering produces 12 Codex, 22 Claude and 12 OpenCode definitions,
+`write_opus_medium`. Omitting `--model` preserves the default for each runtime.
+Default rendering produces 18 Codex, 22 Claude and 12 OpenCode definitions,
 including legacy names. The normal installer installs all definitions for its runtime.
 Filtered rendering with `--runtime claude --model opus --output /tmp/model-profiles`
 is still available for inspection; a separate output is required when filtering

@@ -19,8 +19,30 @@ class ModelPolicyTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stderr or result.stdout)
         return result
 
+    def test_codex_cost_choices_preserve_boundaries_and_limit_effort(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for tier, model, bands in (("budget", "gpt-6-luna", ["low"]),
+                                       ("economical", "gpt-6.2-sol", ["low", "medium"])):
+                target = Path(directory) / tier
+                args = ("--runtime", "codex", "--model", tier)
+                self.run_policy("render", *args, "--output", target)
+                self.assertEqual(len(list(target.rglob("*.toml"))), 2 * len(bands))
+                for access, sandbox in (("read", "read-only"), ("write", "workspace-write")):
+                    for band in bands:
+                        selected = json.loads(self.run_policy("select", *args, "--access", access, "--band", band).stdout)
+                        name = f"{access}_{tier}_{band}"
+                        self.assertEqual(selected["profile"], name)
+                        self.assertEqual(selected["model"], model)
+                        profile = tomllib.loads((target / name.replace("_", "-") / "codex/agent.toml").read_text())
+                        self.assertEqual((profile["name"], profile["model"], profile["sandbox_mode"],
+                                          profile["model_reasoning_effort"]), (name, model, sandbox, band))
+                rejected = self.run_policy("select", *args, "--access", "read", "--band",
+                                           "medium" if tier == "budget" else "high", ok=False)
+                self.assertIn("unsupported", rejected.stderr)
+                self.assertFalse(rejected.stdout)
+
     def test_default_and_all_explicit_bands_keep_provider_and_access(self):
-        for runtime, model in (("codex", "gpt-6.1-sol"), ("claude", "claude-sonnet-5-5")):
+        for runtime, model in (("codex", None), ("claude", "claude-sonnet-5-5")):
             for access in ("read", "write"):
                 default = json.loads(self.run_policy("select", "--runtime", runtime, "--access", access).stdout)
                 self.assertEqual(default["profile"], f"{access}_low")
@@ -38,6 +60,7 @@ class ModelPolicyTests(unittest.TestCase):
                 for band in BANDS:
                     path = target / f"{access}-{band}"
                     codex = tomllib.loads((path / "codex/agent.toml").read_text())
+                    self.assertNotIn("model", codex)
                     self.assertEqual(codex["name"], f"{access}_{band}")
                     self.assertEqual(codex["model_reasoning_effort"], band)
                     self.assertEqual(codex["sandbox_mode"], "read-only" if access == "read" else "workspace-write")
@@ -50,6 +73,7 @@ class ModelPolicyTests(unittest.TestCase):
                     self.assertEqual("permissionMode" in header, access == "write")
             for alias, band in (("read-deep", "max"), ("read-exceptional", "xhigh")):
                 codex = tomllib.loads((target / alias / "codex/agent.toml").read_text())
+                self.assertNotIn("model", codex)
                 self.assertEqual(codex["name"], alias.replace("-", "_"))
                 self.assertEqual(codex["model_reasoning_effort"], band)
                 self.assertEqual(codex["sandbox_mode"], "read-only")
@@ -63,7 +87,7 @@ class ModelPolicyTests(unittest.TestCase):
             rendered = target / "catalogue"
             self.run_policy("render", "--output", rendered)
             self.assertEqual(len(list(rendered.glob("*/claude/agent.md"))), 22)
-            self.assertEqual(len(list(rendered.glob("*/codex/agent.toml"))), 12)
+            self.assertEqual(len(list(rendered.glob("*/codex/agent.toml"))), 18)
             for access in ("read", "write"):
                 for band in BANDS:
                     for family, model in (("sonnet", "claude-sonnet-5-5"), ("opus", "claude-opus-5-5")):
@@ -77,7 +101,7 @@ class ModelPolicyTests(unittest.TestCase):
                         self.assertEqual(header["effort"], band)
                         self.assertEqual(selected["effort"], band)
                         self.assertEqual(header["tools"], "Read, Glob, Grep" if access == "read" else "Read, Glob, Grep, Edit, Write, Bash")
-            for runtime, extension, count in (("claude", "md", 22), ("codex", "toml", 12)):
+            for runtime, extension, count in (("claude", "md", 22), ("codex", "toml", 18)):
                 installed = target / runtime
                 command = [str(ROOT / "scripts/install-agents"), "--runtime", runtime, "--prefix", "sample", str(installed)]
                 result = subprocess.run(command, text=True, capture_output=True)
@@ -114,6 +138,7 @@ class ModelPolicyTests(unittest.TestCase):
             self.run_policy("select", *args, ok=False)
         mutations = [lambda p: p.update(default_band="ultra"), lambda p: p.update(default_speed="fast"),
                      lambda p: p["runtimes"]["codex"]["models"].update(low="unsupported"),
+                     lambda p: p["runtimes"]["codex"]["overrides"].update(budget="bad model"),
                      lambda p: p["access"]["read"].update(claude_tools=["Read", "Write"]),
                      lambda p: p["aliases"].update(read_deep="write_max")]
         with tempfile.TemporaryDirectory() as directory:

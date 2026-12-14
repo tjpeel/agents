@@ -7,7 +7,7 @@ profile provides the read or write boundary and the selected reasoning band.
 [model-policy.json](model-policy.json) is the canonical policy. Generated Codex
 TOML, Claude Code Markdown and OpenCode Markdown are committed so installation needs only Bash and
 standard utilities. Ordinary tasks default to **low** effort, **standard** speed,
-`gpt-6.1-sol` in Codex and `claude-sonnet-5-5` in Claude Code. Increasing effort
+the parent model in Codex and `claude-sonnet-5-5` in Claude Code. Increasing effort
 does not automatically change the provider model.
 
 ## Bands and names
@@ -20,12 +20,17 @@ does not automatically change the provider model.
 | `xhigh` | Difficult synthesis of a small, complete evidence packet. |
 | `max` | Difficult investigation or complete-diff review requiring sustained reasoning. |
 
-Each band has `read_<band>` and `write_<band>` profiles: Sol in Codex,
+Each band has `read_<band>` and `write_<band>` profiles: inherited in Codex,
 Sonnet in Claude. Claude also installs `read_opus_<band>` and
 `write_opus_<band>` at every band. Model capability and reasoning effort are
 independent choices: Sonnet high and Opus low are both available. `read_deep`
 remains an alias for `read_max`; `read_exceptional` remains an alias for
 `read_xhigh`. Existing declared names remain available.
+
+Codex also installs read and write profiles for routine work. Choose
+`read_budget_low` for simple inventory or `write_economical_medium` for a
+bounded edit with clear tests. See [model selection](docs/model-policy.md)
+for supported combinations. Check current rates before assuming savings.
 
 The invoking skill classifies the bounded task, selects read or write access,
 then chooses model and effort separately. Sonnet is the ordinary Claude choice;
@@ -176,7 +181,7 @@ exclusions, and failure when file traversal or scanning cannot complete.
 
 Profile configuration and effort choices draw on OpenAI's
 [custom agent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents)
-and [Sol 6.1 model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol),
+
 and Anthropic's [subagent configuration](https://code.claude.com/docs/en/sub-agents),
 [model overview](https://platform.claude.com/docs/en/models/overview) and
 [effort guidance](https://platform.claude.com/docs/en/build-with-claude/effort).

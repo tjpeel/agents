@@ -12,13 +12,16 @@
   "runtimes": {
     "codex": {
       "models": {
-        "low": "gpt-6.1-sol",
-        "medium": "gpt-6.1-sol",
-        "high": "gpt-6.1-sol",
-        "xhigh": "gpt-6.1-sol",
-        "max": "gpt-6.1-sol"
+        "low": null,
+        "medium": null,
+        "high": null,
+        "xhigh": null,
+        "max": null
       },
-      "overrides": {}
+      "overrides": {
+        "economical": "gpt-6.2-sol",
+        "budget": "gpt-6-luna"
+      }
     },
     "claude": {
       "models": {
